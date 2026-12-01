@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ふしぎな箱の絵本 - 1ページ目試作</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: #FFF9E6; /* 優しいクリーム色の背景 */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    touch-action: manipulation; /* ダブルタップ拡大などを防止 */
+    font-family: "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+  }
+
+  /* 当たり判定エリア（箱の周りの余白も含めて画面の大部分をカバー） */
+  #touch-area {
+    width: 90vw;
+    height: 85vh;
+    max-width: 800px;
+    max-height: 600px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    position: relative;
+    border-radius: 32px;
+    /* 当たり判定の目安を確認したい場合は下のコメントを外すと薄い枠が見えます */
+    /* border: 2px dashed rgba(200, 180, 150, 0.4); */
+  }
+
+  svg {
+    width: 100%;
+    height: 100%;
+    max-width: 500px;
+    max-height: 500px;
+    overflow: visible;
+  }
+
+  /* 待機時のぷかぷかアニメーション */
+  @keyframes gentle-bob {
+    0%, 100% { transform: translateY(0) scale(1, 1); }
+    50% { transform: translateY(-6px) scale(1.02, 0.98); }
+  }
+
+  .idle-bob {
+    animation: gentle-bob 2.4s ease-in-out infinite;
+    transform-origin: 200px 320px;
+  }
+
+  /* タッチしたときのぷにゅっと弾む動き */
+  @keyframes squish {
+    0% { transform: scale(1, 1); }
+    30% { transform: scale(1.12, 0.88); }
+    65% { transform: scale(0.95, 1.05); }
+    100% { transform: scale(1, 1); }
+  }
+
+  .squish-anim {
+    animation: squish 0.45s cubic-bezier(0.25, 1, 0.5, 1);
+    transform-origin: 200px 320px;
+  }
+
+  /* 箱のフタのアニメーション */
+  #box-lid {
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform-origin: 110px 210px;
+  }
+
+  .lid-open #box-lid {
+    transform: translate(-15px, -35px) rotate(-28deg);
+  }
+
+  /* リンゴのアニメーション（飛び出し＆色変化） */
+  #apple-group {
+    transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+    transform: translate(0px, 40px) scale(0.3);
+    opacity: 0;
+  }
+
+  .apple-out #apple-group {
+    transform: translate(0px, -95px) scale(1.15);
+    opacity: 1;
+  }
+
+  /* リンゴの色変化をなめらかにする */
+  #apple-body {
+    transition: fill 0.4s ease;
+  }
+
+  /* リンゴが揺れる動き（赤リンゴになったときのリアクション） */
+  @keyframes apple-wiggle {
+    0%, 100% { transform: translate(0px, -95px) scale(1.15) rotate(0deg); }
+    25% { transform: translate(0px, -105px) scale(1.22) rotate(-10deg); }
+    75% { transform: translate(0px, -105px) scale(1.22) rotate(10deg); }
+  }
+
+  .apple-happy #apple-group {
+    animation: apple-wiggle 0.5s ease-in-out;
+  }
+
+  /* キラキラエフェクト */
+  .sparkle {
+    opacity: 0;
+    transform-origin: center;
+    transition: opacity 0.3s ease, transform 0.5s ease;
+  }
+  .show-sparkles .sparkle {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+</style>
+</head>
+<body>
+
+<div id="touch-area" role="button" aria-label="ふしぎな箱をさわる">
+  <svg viewBox="0 0 400 400" id="scene">
+    <!-- 背景の柔らかい影 -->
+    <ellipse cx="200" cy="345" rx="115" ry="18" fill="#E8DEC3" />
+
+    <!-- 全体を包むグループ -->
+    <g id="stage" class="idle-bob">
+      
+      <!-- 箱の後ろ側（奥行き） -->
+      <rect x="115" y="195" width="170" height="40" rx="8" fill="#B57B4C" />
+
+      <!-- 飛び出すリンゴ（箱本体より後ろ、奥行きより前に配置して箱の中から出るように見せる） -->
+      <g id="apple-group">
+        <!-- リンゴの茎 -->
+        <path d="M200 185 Q202 165 210 160" stroke="#6D4C3D" stroke-width="6" stroke-linecap="round" fill="none" />
+        <!-- リンゴの葉っぱ -->
+        <path d="M203 172 Q222 158 228 172 Q215 182 203 172 Z" fill="#68B944" />
+        <!-- リンゴの実（初期は青リンゴ色） -->
+        <path id="apple-body" d="M200 185 C175 175, 152 195, 158 225 C163 250, 185 262, 200 255 C215 262, 237 250, 242 225 C248 195, 225 175, 200 185 Z" fill="#8CD959" />
+        <!-- リンゴのツヤ -->
+        <path d="M172 198 Q167 210 171 222" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.7" />
+      </g>
+
+      <!-- 箱の本体（前面） -->
+      <rect x="110" y="210" width="180" height="130" rx="18" fill="#F4A261" stroke="#D9823B" stroke-width="4" />
+      <!-- 箱の縦リボン -->
+      <rect x="184" y="210" width="32" height="130" fill="#E76F51" />
+      <!-- 箱の模様（丸ドット） -->
+      <circle cx="145" cy="250" r="8" fill="#FFF3B0" opacity="0.8" />
+      <circle cx="145" cy="300" r="8" fill="#FFF3B0" opacity="0.8" />
+      <circle cx="255" cy="250" r="8" fill="#FFF3B0" opacity="0.8" />
+      <circle cx="255" cy="300" r="8" fill="#FFF3B0" opacity="0.8" />
+
+      <!-- 箱のフタ -->
+      <g id="box-lid">
+        <rect x="102" y="182" width="196" height="34" rx="12" fill="#F6B27A" stroke="#D9823B" stroke-width="4" />
+        <!-- フタのリボン -->
+        <rect x="184" y="182" width="32" height="34" fill="#E76F51" />
+        <!-- リボンの結び目 -->
+        <path d="M200 182 C175 155, 155 175, 188 182 Z" fill="#E76F51" stroke="#C85538" stroke-width="3" />
+        <path d="M200 182 C225 155, 245 175, 212 182 Z" fill="#E76F51" stroke="#C85538" stroke-width="3" />
+        <circle cx="200" cy="180" r="9" fill="#D6492C" />
+      </g>
+
+      <!-- 周りのキラキラ（変化時にパッと出る） -->
+      <g id="sparkles" class="sparkle">
+        <circle cx="95" cy="130" r="7" fill="#FFD166" />
+        <circle cx="305" cy="125" r="8" fill="#FFD166" />
+        <circle cx="115" cy="85" r="5" fill="#FF8FA3" />
+        <circle cx="285" cy="80" r="6" fill="#70D6FF" />
+      </g>
+
+    </g>
+  </svg>
+</div>
+
+<script>
+  const touchArea = document.getElementById('touch-area');
+  const stage = document.getElementById('stage');
+  const appleBody = document.getElementById('apple-body');
+
+  // 状態管理:
+  // 0: 初期状態（箱が閉じている）
+  // 1: フタが開いて「青リンゴ」が飛び出した状態
+  // 2: リンゴが「赤リンゴ」に変わった状態
+  let step = 0;
+  let isLocked = false;
+
+  // Web Audio APIで優しい効果音を作る（外部音声ファイル不要でiPad/スマホでも鳴りやすい）
+  let audioCtx = null;
+
+  function playTone(type) {
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      const now = audioCtx.currentTime;
+
+      if (type === 'pop') {
+        // 飛び出す音（ぽよん♪）
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(640, now + 0.18);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      } else if (type === 'color') {
+        // 色が変わる音（きらりん♪）
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now); // ド
+        osc.frequency.setValueAtTime(659.25, now + 0.08); // ミ
+        osc.frequency.setValueAtTime(783.99, now + 0.16); // ソ
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      } else if (type === 'close') {
+        // 箱に戻る音（すぽっ）
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(500, now);
+        osc.frequency.exponentialRampToValueAtTime(240, now + 0.16);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+        osc.start(now);
+        osc.stop(now + 0.21);
+      }
+    } catch (e) {
+      // 音声非対応環境でもエラーで止まらないようにする
+    }
+  }
+
+  // 0.4〜0.8秒（400〜800ミリ秒）のランダムなロック時間を設定
+  function lockTemporarily() {
+    isLocked = true;
+    const lockDuration = Math.floor(Math.random() * 401) + 400; // 400〜800ms
+    setTimeout(() => {
+      isLocked = false;
+    }, lockDuration);
+  }
+
+  // ぷにゅっと弾むクラスを一時付与する
+  function triggerSquish() {
+    stage.classList.remove('squish-anim');
+    void stage.offsetWidth; // アニメーション再発動用のリフロー
+    stage.classList.add('squish-anim');
+  }
+
+  // タップ・クリック時の処理
+  function handleInteract(e) {
+    if (e) e.preventDefault();
+    if (isLocked) return;
+
+    lockTemporarily();
+
+    if (step === 0) {
+      // 【1回目タッチ】箱が開いて「青リンゴ」が飛び出す
+      stage.classList.remove('idle-bob');
+      stage.classList.add('lid-open', 'apple-out');
+      appleBody.setAttribute('fill', '#8CD959'); // 青リンゴ色
+      triggerSquish();
+      playTone('pop');
+      step = 1;
+
+    } else if (step === 1) {
+      // 【2回目タッチ】青リンゴが「赤リンゴ」に変わる
+      appleBody.setAttribute('fill', '#FF595E'); // 赤リンゴ色
+      stage.classList.add('apple-happy', 'show-sparkles');
+      playTone('color');
+      step = 2;
+
+    } else if (step === 2) {
+      // 【3回目タッチ】リンゴが箱に戻り、フタが閉じて初期状態へ
+      stage.classList.remove('lid-open', 'apple-out', 'apple-happy', 'show-sparkles');
+      triggerSquish();
+      playTone('close');
+      step = 0;
+
+      // 少し経ってから待機時のぷかぷか動きを再開
+      setTimeout(() => {
+        if (step === 0) {
+          stage.classList.add('idle-bob');
+        }
+      }, 500);
+    }
+  }
+
+  // マウス・タッチ両対応（pointerdownを使用）
+  touchArea.addEventListener('pointerdown', handleInteract);
+</script>
+
+</body>
+</html>
